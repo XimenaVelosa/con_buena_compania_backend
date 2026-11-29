@@ -1,7 +1,9 @@
 import {
   BadRequestException, Controller, Get, Post, Body, Query, UseGuards,
-  DefaultValuePipe, ParseIntPipe,
+  DefaultValuePipe, ParseIntPipe, Param, ParseUUIDPipe, Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { getActivityCatalog, TRANSPORT_EXCLUSION } from '../clients/activities-catalog.js';
 import { getPrivacyNotice } from '../clients/privacy-notice.js';
@@ -56,6 +58,29 @@ function readStoredActivity(value: string, hoursPerDay: number, days: readonly s
     } catch {}
   }
   return { title: value, hoursPerDay, days: [...days] };
+}
+
+class ScheduleServiceRequestDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) visitDate!: string;
+  @Matches(/^\d{2}:\d{2}$/) visitTime!: string;
+  @IsString() @MinLength(3) @MaxLength(300) visitLocation!: string;
+  @IsString() @MinLength(2) @MaxLength(160) visitAgentName!: string;
+  @IsIn(['Llamada', 'WhatsApp', 'Correo electrónico']) confirmationMethod!: string;
+}
+
+function scheduleFromAuthorization(value: string) {
+  try { return JSON.parse(value)?.scheduledVisit || null; } catch { return null; }
+}
+
+function presentRequest(item: any) {
+  const stored = item.activities.map((activity: string) => readStoredActivity(activity, item.hoursPerDay, item.days));
+  return {
+    ...item,
+    authorization: undefined,
+    activities: stored.map((activity: any) => activity.title),
+    activityAvailability: stored.map((activity: any) => ({ activityId: activity.activityId, title: activity.title, hoursPerDay: activity.hoursPerDay, days: activity.days })),
+    scheduledVisit: scheduleFromAuthorization(item.authorization),
+  };
 }
 
 @Controller('service-requests')
@@ -114,26 +139,36 @@ export class ServiceRequestsController {
     const pageSize = 30;
     const items = await db.orm.public.ServiceRequest
       .select('id', 'fullName', 'email', 'phone', 'alternatePhone', 'department', 'municipality',
-        'hoursPerDay', 'days', 'activities', 'createdAt')
+        'hoursPerDay', 'days', 'activities', 'authorization', 'createdAt')
       .orderBy([(request) => request.createdAt.desc(), (request) => request.id.desc()])
       .offset((page - 1) * pageSize)
       .limit(pageSize + 1)
       .all();
     return {
-      items: items.slice(0, pageSize).map((item) => {
-        const stored = item.activities.map((activity) => readStoredActivity(activity, item.hoursPerDay, item.days));
-        return {
-          ...item,
-          activities: stored.map((activity) => activity.title),
-          activityAvailability: stored.map((activity) => ({
-            activityId: activity.activityId,
-            title: activity.title,
-            hoursPerDay: activity.hoursPerDay,
-            days: activity.days,
-          })),
-        };
-      }),
+      items: items.slice(0, pageSize).map(presentRequest),
       hasNext: items.length > pageSize,
     };
+  }
+
+  @Get('scheduled')
+  @UseGuards(AdminGuard)
+  async scheduled() {
+    const items = await db.orm.public.ServiceRequest
+      .select('id', 'fullName', 'email', 'phone', 'alternatePhone', 'department', 'municipality',
+        'hoursPerDay', 'days', 'activities', 'authorization', 'createdAt')
+      .orderBy((request) => request.createdAt.desc()).all();
+    return items.map(presentRequest).filter((item) => item.scheduledVisit);
+  }
+
+  @Post(':id/schedule')
+  @UseGuards(AdminGuard)
+  async schedule(@Param('id', ParseUUIDPipe) id: string, @Body() input: ScheduleServiceRequestDto, @Req() request: Request & { adminUser: { id: string } }) {
+    const serviceRequest = await db.orm.public.ServiceRequest.first({ id });
+    if (!serviceRequest) throw new BadRequestException('No se encontró la solicitud.');
+    let authorization: Record<string, unknown> = {};
+    try { authorization = JSON.parse(serviceRequest.authorization); } catch {}
+    const scheduledVisit = { visitDate: input.visitDate, visitTime: input.visitTime, visitLocation: input.visitLocation.trim(), visitAgentName: input.visitAgentName.trim(), confirmationMethod: input.confirmationMethod, status: 'pending', scheduledAt: new Date().toISOString(), scheduledBy: request.adminUser.id };
+    await db.orm.public.ServiceRequest.where({ id }).update({ authorization: JSON.stringify({ ...authorization, scheduledVisit }) });
+    return { scheduled: true, scheduledVisit };
   }
 }
