@@ -29,6 +29,27 @@ export class TaxiContactDto {
   plate?: string;
 }
 
+export class ActivityTimeRangeDto {
+  @IsIn(ACTIVITY_IDS)
+  activityId!: string;
+
+  @IsArray()
+  @ArrayMaxSize(7)
+  @ArrayUnique()
+  @IsIn(['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], { each: true })
+  days!: string[];
+
+  @Type(() => Number)
+  @IsIn([2, 4, 8])
+  hoursPerDay!: number;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  startTime!: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  endTime!: string;
+}
+
 export class ActivitySelectionDto {
   @IsString()
   catalogVersion!: string;
@@ -41,6 +62,13 @@ export class ActivitySelectionDto {
   @ArrayUnique()
   @IsIn(ACTIVITY_IDS, { each: true })
   selectedIds!: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ACTIVITY_IDS.length)
+  @ValidateNested({ each: true })
+  @Type(() => ActivityTimeRangeDto)
+  timeRanges?: ActivityTimeRangeDto[];
 
   @IsIn(['pending', 'trusted-taxi', 'authorize-taxi', 'not-needed'])
   transportMode!: 'pending' | 'trusted-taxi' | 'authorize-taxi' | 'not-needed';

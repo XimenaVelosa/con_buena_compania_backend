@@ -16,10 +16,20 @@ export function createActivityPreferences(selection: ActivitySelectionDto, recor
   if (selection.transportMode === 'authorize-taxi' && (!selection.taxiCoordinationAuthorized || !selection.taxiAuthorizationName?.trim())) throw new BadRequestException('Registra quién autoriza y marca la autorización para coordinar un taxi de confianza.');
   if (selection.transportMode !== 'authorize-taxi' && selection.taxiCoordinationAuthorized) throw new BadRequestException('La autorización de taxi no corresponde a la opción de traslado seleccionada.');
   const selected = catalog.activities.filter((activity) => selection.selectedIds.includes(activity.id));
+  const timeRanges = selection.timeRanges || [];
+  if (new Set(timeRanges.map((range) => range.activityId)).size !== timeRanges.length) throw new BadRequestException('Solo puede registrarse una franja horaria por actividad.');
+  for (const range of timeRanges) {
+    if (!selection.selectedIds.includes(range.activityId)) throw new BadRequestException('La franja horaria debe corresponder a una actividad seleccionada.');
+    const [startHour, startMinute] = range.startTime.split(':').map(Number);
+    const [endHour, endMinute] = range.endTime.split(':').map(Number);
+    const duration = ((endHour * 60) + endMinute) - ((startHour * 60) + startMinute);
+    if (duration !== range.hoursPerDay * 60) throw new BadRequestException(`La franja de la actividad debe corresponder a ${range.hoursPerDay} horas.`);
+  }
   const recordedAt = new Date().toISOString();
   return {
     catalogVersion: catalog.version, catalogHash: catalog.hash,
     selectedActivities: selected,
+    timeRanges: timeRanges.map((range) => ({ ...range })),
     introduction: catalog.introduction, scopeNotice: catalog.scopeNotice, commonExclusion: catalog.commonExclusion,
     transportMode: selection.transportMode,
     taxiContacts: selection.transportMode === 'trusted-taxi' ? selection.taxiContacts.map((contact) => ({ name: contact.name.trim(), phone: contact.phone.trim(), company: contact.company?.trim() || '', plate: contact.plate?.trim().toUpperCase() || '' })) : [],
