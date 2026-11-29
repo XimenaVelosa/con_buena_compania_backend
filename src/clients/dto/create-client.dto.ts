@@ -90,6 +90,14 @@ export class CreateClientDto {
 
   @IsOptional()
   @IsString()
+  visionHearingNeeds?: string;
+
+  @IsOptional()
+  @IsString()
+  visionHearingNotes?: string;
+
+  @IsOptional()
+  @IsString()
   independentActivities?: string;
 
   @IsOptional()

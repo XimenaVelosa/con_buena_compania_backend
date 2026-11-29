@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 export const PRIVACY_VERSION = 'CBC-ANEXO-3-2026-11-29-v1';
-export const SENSITIVE_FIELDS = ['mobilityNeeds', 'mobilityNotes', 'medicationSupport', 'personalCareSupport'] as const;
+export const SENSITIVE_FIELDS = ['mobilityNeeds', 'mobilityNotes', 'visionHearingNeeds', 'visionHearingNotes', 'medicationSupport', 'personalCareSupport'] as const;
 
 export function getPrivacyNotice() {
   const controllerIdentityProvided = Boolean(process.env.CRM_PRIVACY_CONTROLLER?.trim());

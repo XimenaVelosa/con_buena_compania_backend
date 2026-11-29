@@ -14,7 +14,11 @@ export class ClientsService {
   async findOne(id: string) {
     const client = await db.orm.public.Client.first({ id });
     if (!client) throw new NotFoundException('No se encontró el registro.');
-    return client;
+    try {
+      const stored = client.preferences ? JSON.parse(client.preferences) : null;
+      if (stored?.format === 'cbc-vision-hearing-v1') return { ...client, preferences: stored.general || null, visionHearingNeeds: stored.visionHearingNeeds || null, visionHearingNotes: stored.visionHearingNotes || null };
+    } catch { /* Older records store preferences as plain text. */ }
+    return { ...client, visionHearingNeeds: null, visionHearingNotes: null };
   }
 
   async create(data: CreateClientDto, recordedBy: string) {
@@ -66,7 +70,9 @@ export class ClientsService {
       transportPlan: data.transportPlan,
       homeSafetyConditions: data.homeSafetyConditions,
       emergencyContacts: data.emergencyContacts,
-      preferences: data.preferences,
+      preferences: data.visionHearingNeeds || data.visionHearingNotes
+        ? JSON.stringify({ format: 'cbc-vision-hearing-v1', general: data.preferences || '', visionHearingNeeds: data.visionHearingNeeds || '', visionHearingNotes: data.visionHearingNotes || '' })
+        : data.preferences,
       visitConclusion: data.visitConclusion,
       recommendedServices: data.recommendedServices,
       nextContact: data.nextContact,
