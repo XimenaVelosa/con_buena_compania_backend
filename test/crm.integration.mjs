@@ -163,7 +163,7 @@ test('CRM authenticated workflow against configured database (isolated QA record
     await post('/auth/change-password', { currentPassword: newPassword, newPassword: initialPassword }, newCookie).expect(404);
     const notice = await request(server).get('/clients/privacy-notice').set('Cookie', newCookie).expect(200);
     assert.equal(notice.body.configured, true);
-    const authorization = { personalData: true, truthfulness: true, sensitiveData: false, signerName: 'Titular QA', signerRole: 'titular', version: notice.body.version, noticeHash: notice.body.hash };
+    const authorization = { personalData: true, truthfulness: true, sensitiveData: false, signerName: 'Titular QA', idNumber: '123456789', email: 'titular.qa@example.com', phone: '3001234567', city: 'Bogotá', authorizationDate: '2026-11-29', signerRole: 'titular', version: notice.body.version, noticeHash: notice.body.hash };
     const payload = { fullName: `CRM QA ${username}`, visitDate: '2026-11-16', visitLocation: 'QA address', visitLatitude: 4.6, visitLongitude: -74.0, independentActivities: '["Lectura"]', payerName: 'Acudiente QA', guardianIdNumber: '001234567', guardianAddress: 'Calle de prueba 10', guardianPhone: '+57 300 123 4567', emergencyContacts };
     const catalog = (await request(server).get('/clients/activity-options').set('Cookie', newCookie).expect(200)).body;
     assert.equal(catalog.activities.length, 12);
