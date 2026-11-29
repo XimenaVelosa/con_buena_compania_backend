@@ -3,7 +3,7 @@ import {
   DefaultValuePipe, ParseIntPipe, Param, ParseUUIDPipe, Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { getActivityCatalog, TRANSPORT_EXCLUSION } from '../clients/activities-catalog.js';
 import { getPrivacyNotice } from '../clients/privacy-notice.js';
@@ -64,6 +64,7 @@ class ScheduleServiceRequestDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) visitDate!: string;
   @Matches(/^\d{2}:\d{2}$/) visitTime!: string;
   @IsString() @MinLength(3) @MaxLength(300) visitLocation!: string;
+  @IsOptional() @IsString() @MaxLength(300) visitAddressDetails?: string;
   @IsString() @MinLength(2) @MaxLength(160) visitAgentName!: string;
   @IsIn(['Llamada', 'WhatsApp', 'Correo electrónico']) confirmationMethod!: string;
 }
@@ -167,7 +168,7 @@ export class ServiceRequestsController {
     if (!serviceRequest) throw new BadRequestException('No se encontró la solicitud.');
     let authorization: Record<string, unknown> = {};
     try { authorization = JSON.parse(serviceRequest.authorization); } catch {}
-    const scheduledVisit = { visitDate: input.visitDate, visitTime: input.visitTime, visitLocation: input.visitLocation.trim(), visitAgentName: input.visitAgentName.trim(), confirmationMethod: input.confirmationMethod, status: 'pending', scheduledAt: new Date().toISOString(), scheduledBy: request.adminUser.id };
+    const scheduledVisit = { visitDate: input.visitDate, visitTime: input.visitTime, visitLocation: input.visitLocation.trim(), visitAddressDetails: input.visitAddressDetails?.trim() || '', visitAgentName: input.visitAgentName.trim(), confirmationMethod: input.confirmationMethod, status: 'pending', scheduledAt: new Date().toISOString(), scheduledBy: request.adminUser.id };
     await db.orm.public.ServiceRequest.where({ id }).update({ authorization: JSON.stringify({ ...authorization, scheduledVisit }) });
     return { scheduled: true, scheduledVisit };
   }
