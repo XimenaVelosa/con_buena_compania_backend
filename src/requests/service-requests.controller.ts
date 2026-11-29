@@ -35,10 +35,10 @@ const groups = [
 
 function requestNotice() {
   const privacy = getPrivacyNotice();
-  const email = privacy.email || 'gerencia@conbuenacompania.com';
+  const rightsEmails = 'comercial@conbuenacompania.com o novedades@conbuenacompania.com';
   return {
     version: REQUEST_NOTICE_VERSION,
-    text: `Autorizo a ${privacy.controller} a usar los datos que suministre para responder mi solicitud, preparar una cotización y contactarme sobre el acompañamiento. Si indico un número alternativo de otra persona, cuento con su autorización para compartirlo. Puedo consultar, actualizar o rectificar mis datos, o solicitar su supresión, en ${email}.`,
+    text: `Autorizo a ${privacy.controller} a usar los datos que suministre para responder mi solicitud, preparar una cotización y contactarme sobre el acompañamiento. Si indico un número alternativo de otra persona, cuento con su autorización para compartirlo. Puedo consultar, actualizar o rectificar mis datos, o solicitar su supresión, en ${rightsEmails}.`,
     policyUrl: privacy.policyUrl,
   };
 }

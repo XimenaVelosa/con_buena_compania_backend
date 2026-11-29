@@ -6,7 +6,7 @@ import {
 import { ACTIVITY_IDS } from '../clients/activities-catalog.js';
 
 export const REQUEST_DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-export const REQUEST_NOTICE_VERSION = 'CBC-SOLICITUD-2026-11-20-v1';
+export const REQUEST_NOTICE_VERSION = 'CBC-SOLICITUD-2026-11-29-v2';
 const trim = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 const mobile = /^\+?[0-9]{7,15}$/;
 
