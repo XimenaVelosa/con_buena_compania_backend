@@ -3,7 +3,7 @@ import {
   DefaultValuePipe, ParseIntPipe,
 } from '@nestjs/common';
 import { AdminGuard } from '../auth/admin.guard.js';
-import { getActivityCatalog, GROCERIES_DOMESTIC_EXCLUSION, TRANSPORT_EXCLUSION } from '../clients/activities-catalog.js';
+import { getActivityCatalog, TRANSPORT_EXCLUSION } from '../clients/activities-catalog.js';
 import { getPrivacyNotice } from '../clients/privacy-notice.js';
 import { db } from '../prisma/db.js';
 import { CreateServiceRequestDto, REQUEST_DAYS, REQUEST_NOTICE_VERSION } from './create-service-request.dto.js';
@@ -13,20 +13,19 @@ const departments: Record<string, { name: string; municipalities: Record<string,
 const catalog = getActivityCatalog();
 const transportCostNote = 'Si se necesita transporte de un tercero, el cliente asume el costo del traslado.';
 const activitiesWithOutings = new Set([
-  'medical-appointments', 'pharmacy-pickup', 'groceries', 'personal-shopping',
-  'personal-errands', 'delegated-errands', 'institutional-procedures', 'wellbeing-company', 'walking-exercise', 'religious-companionship',
+  'medical-appointments', 'shopping-support', 'personal-errands', 'pharmacy-pickup',
+  'institutional-procedures', 'wellbeing-outside',
 ]);
 const groups = [
   { title: 'Salud y farmacia', ids: ['medical-appointments', 'pharmacy-pickup'] },
-  { title: 'Compras y diligencias', ids: ['groceries', 'personal-shopping', 'personal-errands', 'delegated-errands', 'institutional-procedures'] },
-  { title: 'Tecnología, compañía y bienestar', ids: ['digital-support', 'wellbeing-company', 'walking-exercise'] },
-  { title: 'Vida espiritual', ids: ['religious-companionship'] },
+  { title: 'Compras y diligencias', ids: ['shopping-support', 'personal-errands', 'institutional-procedures'] },
+  { title: 'Tecnología y compañía', ids: ['digital-support', 'wellbeing-home', 'wellbeing-outside'] },
   { title: 'Otras actividades', ids: ['family-album'] },
 ].map(({ title, ids }) => ({
   title,
   activities: catalog.activities.filter((activity) => ids.includes(activity.id)).map((activity) => {
     const exclusions: string[] = activity.exclusions.filter((exclusion) =>
-      exclusion !== TRANSPORT_EXCLUSION && (activity.id !== 'groceries' || exclusion !== GROCERIES_DOMESTIC_EXCLUSION),
+      exclusion !== TRANSPORT_EXCLUSION,
     );
     if (activitiesWithOutings.has(activity.id)) exclusions.push(`${TRANSPORT_EXCLUSION} ${transportCostNote}`);
     return { ...activity, exclusions };
