@@ -1,9 +1,13 @@
-import { IsBoolean, IsDefined, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsBoolean, IsDefined, IsInt, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DataAuthorizationDto } from './data-authorization.dto.js';
 import { ActivitySelectionDto } from './activity-selection.dto.js';
 
 export class CreateClientDto {
+  @IsOptional()
+  @IsUUID()
+  serviceRequestId?: string;
+
   @IsDefined()
   @ValidateNested()
   @Type(() => DataAuthorizationDto)

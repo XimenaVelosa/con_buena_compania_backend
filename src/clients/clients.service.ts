@@ -38,7 +38,15 @@ export class ClientsService {
       contactDetailsComplete: notice.configured,
       captureMethod: 'declaracion-electronica-en-visita',
     });
-    return await db.orm.public.Client.create({
+    let sourceRequest: any = null;
+    let sourceAuthorization: Record<string, any> = {};
+    if (data.serviceRequestId) {
+      sourceRequest = await db.orm.public.ServiceRequest.first({ id: data.serviceRequestId });
+      if (!sourceRequest) throw new BadRequestException('No se encontró la solicitud asociada a esta visita.');
+      try { sourceAuthorization = JSON.parse(sourceRequest.authorization); } catch {}
+      if (!sourceAuthorization.scheduledVisit) throw new BadRequestException('La solicitud no tiene una visita agendada.');
+    }
+    const client = await db.orm.public.Client.create({
       dataAuthorization,
       visitDate: data.visitDate,
       visitTime: data.visitTime,
@@ -78,5 +86,10 @@ export class ClientsService {
       nextContact: data.nextContact,
       finalNotes: data.finalNotes,
     });
+    if (sourceRequest) {
+      const scheduledVisit = { ...sourceAuthorization.scheduledVisit, status: 'completed', clientId: client.id, completedAt: new Date().toISOString(), completedBy: recordedBy };
+      await db.orm.public.ServiceRequest.where({ id: sourceRequest.id }).update({ authorization: JSON.stringify({ ...sourceAuthorization, scheduledVisit }) });
+    }
+    return client;
   }
 }
