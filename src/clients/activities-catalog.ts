@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 
-export const ACTIVITIES_VERSION = 'CBC-ACTIVIDADES-2026-11-29-v7';
+export const ACTIVITIES_VERSION = 'CBC-ACTIVIDADES-2026-11-29-v8';
 export const TRANSPORT_EXCLUSION = 'Prestar transporte o conducir vehículos para trasladar a la persona o sus artículos.';
 const activities = [
   {
     id: 'medical-appointments',
     title: 'Apoyo para la gestión de citas médicas, terapias o exámenes',
-    description: 'Apoyo para el agendamiento, recoger al USUARIO en su domicilio, coordinar un medio de transporte, acompañarlo durante el desplazamiento y su permanencia en la institución, apoyarlo con orientación sobre ubicación, turnos y documentos que debe llevar y con trámites básicos, y acompañar su regreso a casa. No incluye procedimientos médicos ni interpretación de diagnósticos.',
+    description: 'Recoger al USUARIO en su domicilio, coordinar un medio de transporte, acompañarlo durante el desplazamiento y su permanencia en la institución, apoyarlo con orientación sobre agendamiento, ubicación, turnos, documentos que debe llevar, trámites básicos y acompañar su regreso a casa. No incluye procedimientos médicos ni interpretación de diagnósticos.',
     exclusions: ['Realizar valoraciones médicas, terapias o procedimientos de enfermería.', 'Interpretar resultados, formular tratamientos o administrar medicamentos.'],
   },
   {
