@@ -5,6 +5,7 @@ import { getActivityCatalog } from './activities-catalog.js';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { ClientsService } from './clients.service.js';
 import { CreateClientDto } from './dto/create-client.dto.js';
+import { CreateServiceOrderDto } from './dto/create-service-order.dto.js';
 
 @Controller('clients')
 @UseGuards(AdminGuard)
@@ -34,5 +35,10 @@ export class ClientsController {
   @Post()
   create(@Body() data: CreateClientDto, @Req() request: Request & { adminUser: { id: string } }) {
     return this.clientsService.create(data, request.adminUser.id);
+  }
+
+  @Post(':id/service-orders')
+  createServiceOrder(@Param('id', ParseUUIDPipe) id: string, @Body() data: CreateServiceOrderDto, @Req() request: Request & { adminUser: { id: string } }) {
+    return this.clientsService.createServiceOrder(id, data, request.adminUser.id);
   }
 }

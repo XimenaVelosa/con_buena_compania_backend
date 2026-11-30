@@ -3,6 +3,8 @@ import { getPrivacyNotice, SENSITIVE_FIELDS } from './privacy-notice.js';
 import { createActivityPreferences } from './activity-preferences.js';
 import { db } from '../prisma/db.js';
 import type { CreateClientDto } from './dto/create-client.dto.js';
+import type { CreateServiceOrderDto } from './dto/create-service-order.dto.js';
+import { randomUUID } from 'node:crypto';
 
 @Injectable()
 export class ClientsService {
@@ -14,11 +16,33 @@ export class ClientsService {
   async findOne(id: string) {
     const client = await db.orm.public.Client.first({ id });
     if (!client) throw new NotFoundException('No se encontró el registro.');
+    let serviceOrders: unknown[] = [];
+    try {
+      const storedOrders = client.nextContact ? JSON.parse(client.nextContact) : null;
+      if (storedOrders?.format === 'cbc-service-orders-v1' && Array.isArray(storedOrders.items)) serviceOrders = storedOrders.items;
+    } catch { /* Older records may contain plain follow-up notes. */ }
     try {
       const stored = client.preferences ? JSON.parse(client.preferences) : null;
-      if (stored?.format === 'cbc-vision-hearing-v1') return { ...client, preferences: stored.general || null, visionHearingNeeds: stored.visionHearingNeeds || null, visionHearingNotes: stored.visionHearingNotes || null };
+      if (stored?.format === 'cbc-vision-hearing-v1') return { ...client, preferences: stored.general || null, visionHearingNeeds: stored.visionHearingNeeds || null, visionHearingNotes: stored.visionHearingNotes || null, serviceOrders };
     } catch { /* Older records store preferences as plain text. */ }
-    return { ...client, visionHearingNeeds: null, visionHearingNotes: null };
+    return { ...client, visionHearingNeeds: null, visionHearingNotes: null, serviceOrders };
+  }
+
+  async createServiceOrder(id: string, data: CreateServiceOrderDto, recordedBy: string) {
+    const client = await db.orm.public.Client.first({ id });
+    if (!client) throw new NotFoundException('No se encontró el cliente.');
+    let items: unknown[] = [];
+    try {
+      const stored = client.nextContact ? JSON.parse(client.nextContact) : null;
+      if (stored?.format === 'cbc-service-orders-v1' && Array.isArray(stored.items)) items = stored.items;
+    } catch { /* Start a new structured order history. */ }
+    const order = {
+      id: randomUUID(), activity: data.activity.trim(), serviceDate: data.serviceDate,
+      startTime: data.startTime, hours: data.hours, address: data.address.trim(),
+      notes: data.notes?.trim() || '', status: 'scheduled', createdAt: new Date().toISOString(), recordedBy,
+    };
+    await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify({ format: 'cbc-service-orders-v1', items: [...items, order] }) });
+    return { created: true, order };
   }
 
   async create(data: CreateClientDto, recordedBy: string) {
