@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from './password.js';
 
 export const SESSION_COOKIE = 'cbc_admin_session';
 export const SESSION_SECONDS = 8 * 60 * 60;
-const PASSWORD_PENDING = 'El administrador debe actualizar la contraseña de esta cuenta para habilitar el acceso.';
+const PASSWORD_PENDING = 'La contraseña de esta cuenta debe actualizarse antes de ingresar.';
 
 function tokenHash(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -49,7 +49,7 @@ export class AuthService {
     this.checkRateLimit(ip);
     const user = await db.orm.public.AdminUser.where({ username: username.toLowerCase() }).first();
     const valid = await verifyPassword(password, user?.passwordHash || await this.dummyHash);
-    if (!user || !valid || user.role !== 'admin' || (user.lockedUntil && Date.parse(user.lockedUntil) > Date.now())) {
+    if (!user || !valid || !['admin', 'companion'].includes(user.role) || (user.lockedUntil && Date.parse(user.lockedUntil) > Date.now())) {
       if (user && (!user.lockedUntil || Date.parse(user.lockedUntil) <= Date.now())) {
         const attempts = user.lockedUntil ? 1 : user.failedLoginAttempts + 1;
         await db.orm.public.AdminUser.where({ id: user.id }).update({
@@ -72,7 +72,7 @@ export class AuthService {
     const session = await db.orm.public.AdminSession.where({ tokenHash: tokenHash(token) }).first();
     if (!session || Date.parse(session.expiresAt) <= Date.now()) throw new UnauthorizedException('Tu sesión venció. Ingresa nuevamente.');
     const user = await db.orm.public.AdminUser.first({ id: session.userId });
-    if (!user || user.role !== 'admin') throw new ForbiddenException('Acceso reservado al administrador.');
+    if (!user || !['admin', 'companion'].includes(user.role)) throw new ForbiddenException('Esta cuenta no tiene acceso al sistema.');
     if (user.mustChangePassword) throw new ForbiddenException(PASSWORD_PENDING);
     return publicUser(user);
   }
