@@ -18,3 +18,10 @@ export class CreateUserDto {
   @IsIn(['admin', 'companion'])
   role!: 'admin' | 'companion';
 }
+
+export class ResetUserPasswordDto {
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  password!: string;
+}
