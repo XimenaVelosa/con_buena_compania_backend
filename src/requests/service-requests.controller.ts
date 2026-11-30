@@ -3,7 +3,7 @@ import {
   DefaultValuePipe, ParseIntPipe, Param, ParseUUIDPipe, Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { getActivityCatalog, TRANSPORT_EXCLUSION } from '../clients/activities-catalog.js';
 import { getPrivacyNotice } from '../clients/privacy-notice.js';
@@ -69,8 +69,17 @@ class ScheduleServiceRequestDto {
   @IsIn(['Llamada', 'WhatsApp', 'Correo electrónico']) confirmationMethod!: string;
 }
 
+class SaveQuotationDto {
+  @IsUUID() clientId!: string;
+  @IsArray() items!: Array<{ title: string; hours: number; frequency: number; hourlyRate: number; total: number }>;
+}
+
 function scheduleFromAuthorization(value: string) {
   try { return JSON.parse(value)?.scheduledVisit || null; } catch { return null; }
+}
+
+function quotationFromAuthorization(value: string) {
+  try { return JSON.parse(value)?.quotation || null; } catch { return null; }
 }
 
 function presentRequest(item: any) {
@@ -81,6 +90,7 @@ function presentRequest(item: any) {
     activities: stored.map((activity: any) => activity.title),
     activityAvailability: stored.map((activity: any) => ({ activityId: activity.activityId, title: activity.title, hoursPerDay: activity.hoursPerDay, days: activity.days })),
     scheduledVisit: scheduleFromAuthorization(item.authorization),
+    quotation: quotationFromAuthorization(item.authorization),
   };
 }
 
@@ -171,5 +181,23 @@ export class ServiceRequestsController {
     const scheduledVisit = { visitDate: input.visitDate, visitTime: input.visitTime, visitLocation: input.visitLocation.trim(), visitAddressDetails: input.visitAddressDetails?.trim() || '', visitAgentName: input.visitAgentName.trim(), confirmationMethod: input.confirmationMethod, status: 'pending', scheduledAt: new Date().toISOString(), scheduledBy: request.adminUser.id };
     await db.orm.public.ServiceRequest.where({ id }).update({ authorization: JSON.stringify({ ...authorization, scheduledVisit }) });
     return { scheduled: true, scheduledVisit };
+  }
+
+  @Post(':id/quotation')
+  @UseGuards(AdminGuard)
+  async saveQuotation(@Param('id', ParseUUIDPipe) id: string, @Body() input: SaveQuotationDto, @Req() request: Request & { adminUser: { id: string } }) {
+    const serviceRequest = await db.orm.public.ServiceRequest.first({ id });
+    if (!serviceRequest) throw new BadRequestException('No se encontró la solicitud.');
+    if (!input.items.length || input.items.some((item) => typeof item?.title !== 'string' || !item.title.trim()
+      || !Number.isFinite(item.hours) || item.hours <= 0 || !Number.isFinite(item.frequency) || item.frequency <= 0
+      || !Number.isFinite(item.hourlyRate) || item.hourlyRate <= 0 || !Number.isFinite(item.total) || item.total <= 0)) {
+      throw new BadRequestException('Registra un valor válido para cada servicio de la cotización.');
+    }
+    let authorization: Record<string, unknown> = {};
+    try { authorization = JSON.parse(serviceRequest.authorization); } catch {}
+    const items = input.items.map((item) => ({ title: item.title.trim(), hours: item.hours, frequency: item.frequency, hourlyRate: item.hourlyRate, total: item.total }));
+    const quotation = { version: 1, clientId: input.clientId, items, total: items.reduce((sum, item) => sum + item.total, 0), savedAt: new Date().toISOString(), savedBy: request.adminUser.id };
+    await db.orm.public.ServiceRequest.where({ id }).update({ authorization: JSON.stringify({ ...authorization, quotation }) });
+    return { saved: true, quotation };
   }
 }
