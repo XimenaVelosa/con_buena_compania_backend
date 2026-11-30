@@ -1,9 +1,9 @@
 import {
-  BadRequestException, Controller, Get, Post, Body, Query, UseGuards,
+  BadRequestException, Controller, Delete, Get, Post, Body, Query, UseGuards,
   DefaultValuePipe, ParseIntPipe, Param, ParseUUIDPipe, Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { IsArray, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { getActivityCatalog, TRANSPORT_EXCLUSION } from '../clients/activities-catalog.js';
 import { getPrivacyNotice } from '../clients/privacy-notice.js';
@@ -72,6 +72,10 @@ class ScheduleServiceRequestDto {
 class SaveQuotationDto {
   @IsOptional() @IsUUID() clientId?: string;
   @IsArray() items!: Array<{ title: string; hours: number; frequency: number; hourlyRate: number; total: number }>;
+  @IsOptional() @IsBoolean() approved?: boolean;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) approvalDate?: string;
+  @IsOptional() @IsString() @MaxLength(160) approvedBy?: string;
+  @IsOptional() @IsIn(['Llamada', 'WhatsApp', 'Correo electrónico', 'Firma presencial']) approvalMethod?: string;
 }
 
 function scheduleFromAuthorization(value: string) {
@@ -178,7 +182,7 @@ export class ServiceRequestsController {
     if (!serviceRequest) throw new BadRequestException('No se encontró la solicitud.');
     let authorization: Record<string, unknown> = {};
     try { authorization = JSON.parse(serviceRequest.authorization); } catch {}
-    if (!authorization.quotation) throw new BadRequestException('Guarda primero la cotización antes de agendar la visita.');
+    if (!(authorization.quotation as { approved?: boolean } | undefined)?.approved) throw new BadRequestException('La cotización debe estar aprobada antes de agendar la visita.');
     const scheduledVisit = { visitDate: input.visitDate, visitTime: input.visitTime, visitLocation: input.visitLocation.trim(), visitAddressDetails: input.visitAddressDetails?.trim() || '', visitAgentName: input.visitAgentName.trim(), confirmationMethod: input.confirmationMethod, status: 'pending', scheduledAt: new Date().toISOString(), scheduledBy: request.adminUser.id };
     await db.orm.public.ServiceRequest.where({ id }).update({ authorization: JSON.stringify({ ...authorization, scheduledVisit }) });
     return { scheduled: true, scheduledVisit };
@@ -196,9 +200,22 @@ export class ServiceRequestsController {
     }
     let authorization: Record<string, unknown> = {};
     try { authorization = JSON.parse(serviceRequest.authorization); } catch {}
+    const approved = input.approved === true;
+    if (approved && (!input.approvalDate || !input.approvedBy?.trim() || !input.approvalMethod)) {
+      throw new BadRequestException('Completa la fecha, la persona y el medio de aprobación.');
+    }
     const items = input.items.map((item) => ({ title: item.title.trim(), hours: item.hours, frequency: item.frequency, hourlyRate: item.hourlyRate, total: item.total }));
-    const quotation = { version: 1, clientId: input.clientId || null, items, total: items.reduce((sum, item) => sum + item.total, 0), savedAt: new Date().toISOString(), savedBy: request.adminUser.id };
+    const quotation = { version: 1, clientId: input.clientId || null, items, total: items.reduce((sum, item) => sum + item.total, 0), approved, approvalDate: approved ? input.approvalDate : null, approvedBy: approved ? input.approvedBy!.trim() : null, approvalMethod: approved ? input.approvalMethod : null, savedAt: new Date().toISOString(), savedBy: request.adminUser.id };
     await db.orm.public.ServiceRequest.where({ id }).update({ authorization: JSON.stringify({ ...authorization, quotation }) });
     return { saved: true, quotation };
+  }
+
+  @Delete(':id')
+  @UseGuards(AdminGuard)
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    const serviceRequest = await db.orm.public.ServiceRequest.first({ id });
+    if (!serviceRequest) throw new BadRequestException('No se encontró la solicitud.');
+    await db.orm.public.ServiceRequest.where({ id }).delete();
+    return { deleted: true };
   }
 }

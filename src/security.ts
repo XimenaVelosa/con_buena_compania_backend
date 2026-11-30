@@ -7,7 +7,7 @@ export function configureSecurity(app: INestApplication) {
   const configuredOrigins = (process.env.CRM_ALLOWED_ORIGINS || 'http://localhost:4173,http://127.0.0.1:4173,http://localhost:5500,http://127.0.0.1:5500,https://con-buena-compania.vercel.app')
     .split(',').map((origin) => origin.trim()).filter(Boolean);
   const origins = [...new Set([...siteOrigins, ...configuredOrigins])];
-  app.enableCors({ origin: origins, credentials: true, allowedHeaders: ['Content-Type', 'X-CRM-Request'], methods: ['GET', 'POST', 'OPTIONS'] });
+  app.enableCors({ origin: origins, credentials: true, allowedHeaders: ['Content-Type', 'X-CRM-Request'], methods: ['GET', 'POST', 'DELETE', 'OPTIONS'] });
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
