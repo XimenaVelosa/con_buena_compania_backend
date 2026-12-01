@@ -28,6 +28,13 @@ export class ClientsService {
     return { ...client, visionHearingNeeds: null, visionHearingNotes: null, serviceOrders };
   }
 
+  async remove(id: string) {
+    const client = await db.orm.public.Client.first({ id });
+    if (!client) throw new NotFoundException('No se encontró el cliente.');
+    await db.orm.public.Client.where({ id }).delete();
+    return { deleted: true };
+  }
+
   async createServiceOrder(id: string, data: CreateServiceOrderDto, recordedBy: string) {
     const client = await db.orm.public.Client.first({ id });
     if (!client) throw new NotFoundException('No se encontró el cliente.');

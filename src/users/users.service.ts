@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { db } from '../prisma/db.js';
 import { hashPassword } from '../auth/password.js';
 import type { CreateUserDto } from './users.dto.js';
@@ -27,5 +27,17 @@ export class UsersService {
       await tx.orm.public.AdminSession.where({ userId: id }).delete();
     });
     return { ok: true };
+  }
+
+  async remove(id: string, currentUserId: string) {
+    const user = await db.orm.public.AdminUser.first({ id });
+    if (!user) throw new NotFoundException('No se encontró el usuario.');
+    if (id === currentUserId) throw new BadRequestException('No puedes eliminar la cuenta con la que tienes la sesión abierta.');
+    if (user.role === 'admin') {
+      const administrators = await db.orm.public.AdminUser.where({ role: 'admin' }).all();
+      if (administrators.length <= 1) throw new BadRequestException('Debe permanecer al menos una cuenta administradora.');
+    }
+    await db.orm.public.AdminUser.where({ id }).delete();
+    return { deleted: true };
   }
 }
