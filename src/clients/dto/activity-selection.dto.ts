@@ -43,6 +43,11 @@ export class ActivityTimeRangeDto {
   @IsIn([2, 4, 8])
   hoursPerDay!: number;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([2, 4, 8])
+  requestedHoursPerDay?: number;
+
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
   startTime!: string;
 

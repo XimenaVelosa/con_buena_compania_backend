@@ -22,7 +22,7 @@ export function createActivityPreferences(selection: ActivitySelectionDto, recor
     if (!selection.selectedIds.includes(range.activityId)) throw new BadRequestException('La franja horaria debe corresponder a una actividad seleccionada.');
     const [startHour, startMinute] = range.startTime.split(':').map(Number);
     const [endHour, endMinute] = range.endTime.split(':').map(Number);
-    const duration = ((endHour * 60) + endMinute) - ((startHour * 60) + startMinute);
+    const duration = (((endHour * 60) + endMinute) - ((startHour * 60) + startMinute) + (24 * 60)) % (24 * 60);
     if (duration !== range.hoursPerDay * 60) throw new BadRequestException(`La franja de la actividad debe corresponder a ${range.hoursPerDay} horas.`);
   }
   const recordedAt = new Date().toISOString();
