@@ -5,7 +5,7 @@ export class CreateServiceOrderDto {
   companionUserId!: string;
 
   @IsString()
-  @MaxLength(200)
+  @MaxLength(600)
   activity!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
