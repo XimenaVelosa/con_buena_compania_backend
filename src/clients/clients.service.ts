@@ -38,6 +38,8 @@ export class ClientsService {
   async createServiceOrder(id: string, data: CreateServiceOrderDto, recordedBy: string) {
     const client = await db.orm.public.Client.first({ id });
     if (!client) throw new NotFoundException('No se encontró el cliente.');
+    const companion = await db.orm.public.AdminUser.first({ id: data.companionUserId });
+    if (!companion || companion.role !== 'companion') throw new BadRequestException('Selecciona un acompañante válido.');
     let items: unknown[] = [];
     try {
       const stored = client.nextContact ? JSON.parse(client.nextContact) : null;
@@ -46,7 +48,8 @@ export class ClientsService {
     const order = {
       id: randomUUID(), activity: data.activity.trim(), serviceDate: data.serviceDate,
       startTime: data.startTime, hours: data.hours, address: data.address.trim(),
-      notes: data.notes?.trim() || '', status: 'scheduled', createdAt: new Date().toISOString(), recordedBy,
+      notes: data.notes?.trim() || '', status: 'scheduled', assignedCompanionId: companion.id,
+      assignedCompanionName: companion.displayName, createdAt: new Date().toISOString(), recordedBy,
     };
     await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify({ format: 'cbc-service-orders-v1', items: [...items, order] }) });
     return { created: true, order };

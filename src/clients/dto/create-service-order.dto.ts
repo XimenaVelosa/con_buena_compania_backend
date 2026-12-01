@@ -1,6 +1,9 @@
-import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 export class CreateServiceOrderDto {
+  @IsUUID()
+  companionUserId!: string;
+
   @IsString()
   @MaxLength(200)
   activity!: string;
