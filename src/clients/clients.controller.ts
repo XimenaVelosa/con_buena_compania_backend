@@ -6,6 +6,7 @@ import { AdminGuard } from '../auth/admin.guard.js';
 import { ClientsService } from './clients.service.js';
 import { CreateClientDto } from './dto/create-client.dto.js';
 import { CreateServiceOrderDto } from './dto/create-service-order.dto.js';
+import { SavePbaDto } from './dto/save-pba.dto.js';
 
 @Controller('clients')
 @UseGuards(AdminGuard)
@@ -45,6 +46,11 @@ export class ClientsController {
   @Post(':id/service-orders')
   createServiceOrder(@Param('id', ParseUUIDPipe) id: string, @Body() data: CreateServiceOrderDto, @Req() request: Request & { adminUser: { id: string } }) {
     return this.clientsService.createServiceOrder(id, data, request.adminUser.id);
+  }
+
+  @Put(':id/pba')
+  savePba(@Param('id', ParseUUIDPipe) id: string, @Body() data: SavePbaDto, @Req() request: Request & { adminUser: { id: string } }) {
+    return this.clientsService.savePba(id, data.document, request.adminUser.id);
   }
 
   @Put(':id/service-orders/:orderId')

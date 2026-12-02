@@ -17,15 +17,30 @@ export class ClientsService {
     const client = await db.orm.public.Client.first({ id });
     if (!client) throw new NotFoundException('No se encontró el registro.');
     let serviceOrders: unknown[] = [];
+    let pba: unknown = null;
     try {
       const storedOrders = client.nextContact ? JSON.parse(client.nextContact) : null;
-      if (storedOrders?.format === 'cbc-service-orders-v1' && Array.isArray(storedOrders.items)) serviceOrders = storedOrders.items;
+      if (storedOrders?.format === 'cbc-service-orders-v1' && Array.isArray(storedOrders.items)) { serviceOrders = storedOrders.items; pba = storedOrders.pba || null; }
     } catch { /* Older records may contain plain follow-up notes. */ }
     try {
       const stored = client.preferences ? JSON.parse(client.preferences) : null;
-      if (stored?.format === 'cbc-vision-hearing-v1') return { ...client, preferences: stored.general || null, visionHearingNeeds: stored.visionHearingNeeds || null, visionHearingNotes: stored.visionHearingNotes || null, serviceOrders };
+      if (stored?.format === 'cbc-vision-hearing-v1') return { ...client, preferences: stored.general || null, visionHearingNeeds: stored.visionHearingNeeds || null, visionHearingNotes: stored.visionHearingNotes || null, serviceOrders, pba };
     } catch { /* Older records store preferences as plain text. */ }
-    return { ...client, visionHearingNeeds: null, visionHearingNotes: null, serviceOrders };
+    return { ...client, visionHearingNeeds: null, visionHearingNotes: null, serviceOrders, pba };
+  }
+
+  async savePba(id: string, document: string, recordedBy: string) {
+    const client = await db.orm.public.Client.first({ id });
+    if (!client) throw new NotFoundException('No se encontró el cliente.');
+    let fields: unknown;
+    try { fields = JSON.parse(document); } catch { throw new BadRequestException('El contenido del PBA no es válido.'); }
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.entries(fields).length > 150 || Object.entries(fields).some(([key, value]) => !/^[a-zA-Z][a-zA-Z0-9_]{0,60}$/.test(key) || typeof value !== 'string' || value.length > 5000)) throw new BadRequestException('Revisa los campos del PBA.');
+    let stored: any;
+    try { stored = client.nextContact ? JSON.parse(client.nextContact) : null; } catch { /* Preserve older free-text follow-up notes. */ }
+    if (stored?.format !== 'cbc-service-orders-v1' || !Array.isArray(stored.items)) stored = { format: 'cbc-service-orders-v1', items: [], previousNextContact: client.nextContact || null };
+    stored.pba = { fields, updatedAt: new Date().toISOString(), updatedBy: recordedBy };
+    await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify(stored) });
+    return { saved: true, pba: stored.pba };
   }
 
   async remove(id: string) {
@@ -40,18 +55,19 @@ export class ClientsService {
     if (!client) throw new NotFoundException('No se encontró el cliente.');
     const companion = await db.orm.public.AdminUser.first({ id: data.companionUserId });
     if (!companion || companion.role !== 'companion') throw new BadRequestException('Selecciona un acompañante válido.');
-    let items: unknown[] = [];
+    let stored: any;
     try {
-      const stored = client.nextContact ? JSON.parse(client.nextContact) : null;
-      if (stored?.format === 'cbc-service-orders-v1' && Array.isArray(stored.items)) items = stored.items;
+      stored = client.nextContact ? JSON.parse(client.nextContact) : null;
     } catch { /* Start a new structured order history. */ }
+    if (stored?.format !== 'cbc-service-orders-v1' || !Array.isArray(stored.items)) stored = { format: 'cbc-service-orders-v1', items: [], previousNextContact: client.nextContact || null };
     const order = {
       id: randomUUID(), activity: data.activity.trim(), serviceDate: data.serviceDate,
       startTime: data.startTime, hours: data.hours, address: data.address.trim(),
       notes: data.notes?.trim() || '', status: 'scheduled', assignedCompanionId: companion.id,
       assignedCompanionName: companion.displayName, createdAt: new Date().toISOString(), recordedBy,
     };
-    await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify({ format: 'cbc-service-orders-v1', items: [...items, order] }) });
+    stored.items.push(order);
+    await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify(stored) });
     return { created: true, order };
   }
 
