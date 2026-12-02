@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { getPrivacyNotice } from './privacy-notice.js';
 import { getActivityCatalog } from './activities-catalog.js';
@@ -45,5 +45,15 @@ export class ClientsController {
   @Post(':id/service-orders')
   createServiceOrder(@Param('id', ParseUUIDPipe) id: string, @Body() data: CreateServiceOrderDto, @Req() request: Request & { adminUser: { id: string } }) {
     return this.clientsService.createServiceOrder(id, data, request.adminUser.id);
+  }
+
+  @Put(':id/service-orders/:orderId')
+  updateServiceOrder(@Param('id', ParseUUIDPipe) id: string, @Param('orderId', ParseUUIDPipe) orderId: string, @Body() data: CreateServiceOrderDto, @Req() request: Request & { adminUser: { id: string } }) {
+    return this.clientsService.updateServiceOrder(id, orderId, data, request.adminUser.id);
+  }
+
+  @Delete(':id/service-orders/:orderId')
+  deleteServiceOrder(@Param('id', ParseUUIDPipe) id: string, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.clientsService.deleteServiceOrder(id, orderId);
   }
 }

@@ -55,6 +55,33 @@ export class ClientsService {
     return { created: true, order };
   }
 
+  async updateServiceOrder(id: string, orderId: string, data: CreateServiceOrderDto, updatedBy: string) {
+    const client = await db.orm.public.Client.first({ id });
+    if (!client) throw new NotFoundException('No se encontró el cliente.');
+    const companion = await db.orm.public.AdminUser.first({ id: data.companionUserId });
+    if (!companion || companion.role !== 'companion') throw new BadRequestException('Selecciona un acompañante válido.');
+    let stored: any;
+    try { stored = client.nextContact ? JSON.parse(client.nextContact) : null; } catch { /* No structured orders. */ }
+    const index = stored?.format === 'cbc-service-orders-v1' && Array.isArray(stored.items) ? stored.items.findIndex((item: any) => item?.id === orderId) : -1;
+    if (index < 0) throw new NotFoundException('No se encontró la orden de servicio.');
+    const order = { ...stored.items[index], activity: data.activity.trim(), serviceDate: data.serviceDate, startTime: data.startTime, hours: data.hours, address: data.address.trim(), notes: data.notes?.trim() || '', assignedCompanionId: companion.id, assignedCompanionName: companion.displayName, updatedAt: new Date().toISOString(), updatedBy };
+    stored.items[index] = order;
+    await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify(stored) });
+    return { updated: true, order };
+  }
+
+  async deleteServiceOrder(id: string, orderId: string) {
+    const client = await db.orm.public.Client.first({ id });
+    if (!client) throw new NotFoundException('No se encontró el cliente.');
+    let stored: any;
+    try { stored = client.nextContact ? JSON.parse(client.nextContact) : null; } catch { /* No structured orders. */ }
+    const index = stored?.format === 'cbc-service-orders-v1' && Array.isArray(stored.items) ? stored.items.findIndex((item: any) => item?.id === orderId) : -1;
+    if (index < 0) throw new NotFoundException('No se encontró la orden de servicio.');
+    stored.items.splice(index, 1);
+    await db.orm.public.Client.where({ id }).update({ nextContact: JSON.stringify(stored) });
+    return { deleted: true };
+  }
+
   async create(data: CreateClientDto, recordedBy: string) {
     const notice = getPrivacyNotice();
     if (!data.authorization || data.authorization.personalData !== true || data.authorization.truthfulness !== true) throw new BadRequestException('Se requiere la autorización de datos personales y la declaración de veracidad.');
